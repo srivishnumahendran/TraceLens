@@ -1,13 +1,17 @@
-# TraceLens: technical completion record (2026-12-10)
+# TraceLens: technical completion record (2026-12-10; completed 2026-12-16)
 
 This record covers the agreed technical scope of TraceLens v1.1. **Technical completion and publication clearance are separate.** This record is not legal clearance, does not choose a licence, and does not claim that TraceLens is a production-grade forensic tool. TraceLens is a research prototype: its outputs are model scores, not proof of an image's origin.
 
-**Technical status: PENDING.** Everything is complete except two operational observations that can't happen before their scheduled times (see "Production verification"):
+**Technical status: COMPLETE (2026-12-16).** The agreed technical work is complete, and no further implementation or research work is required for this scope. The two observations still open on 2026-12-10 have now been verified (see "Production verification"):
 
-1. A successful **scheduled** run of the external uptime workflow.
-2. The first **automatic production certificate renewal**: Caddy plans it for about 2026-12-10 14:04 UTC (11 Dec 01:04 AEDT); the current certificate expires 2026-12-13 21:21:51 UTC.
+1. **Scheduled uptime runs:** 9 runs with event `schedule`, all successful, between 2026-12-10 and 2026-12-16. GitHub ran them sparsely, so this is not dependable hourly monitoring.
+2. **Automatic production certificate renewal:** two renewals, on 2026-12-10 and 2026-12-13, with no failures. Each new certificate was issued while the previous one was still valid.
 
-Neither needs code or research work.
+These remain as recorded limitations:
+- the GitHub probe's sparse schedule;
+- public HTTPS availability between checks has not been measured (see "Evidence limits" below).
+
+The publication and licence decisions further down remain **unresolved**. Completing the technical work does not settle them.
 
 ## Delivered functionality
 
@@ -64,11 +68,11 @@ Details: [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md), [MODEL_CARD_STAGE2.md](MO
 
 ## Production verification, monitoring and certificate evidence
 
-**Live deployment** (checked 2026-12-10 04:09 UTC):
-- `https://16.178.65.23/api/ready` returns `ready:true` with normal TLS validation, and `/` returns 200.
-- Service `tracelens` runs `tracelens:97334810d4ec`, image ID `sha256:a3a6f68db4c9bc6e57aaebafeda996c4e9d9bfc529fc91eedd6fd10fe0bc4ac8`. It is healthy and has not restarted since the deploy at 03:34:05 UTC.
-- Caddy has not restarted since 2026-12-07 06:26:41 UTC.
-- Watchdog: `OK … cert_hours_left=89 restarts_6h=0/3`, and each run logged "HEARTBEAT sent success signal".
+**Live deployment** (checked 2026-12-10 04:09 UTC and again 2026-12-16 06:02–06:17 UTC):
+- `https://16.178.65.23/api/ready` returns 200 with `ready:true` under normal TLS validation (on 2026-12-10, `/` also returned 200).
+- Service `tracelens` runs `tracelens:97334810d4ec`, image ID `sha256:a3a6f68db4c9bc6e57aaebafeda996c4e9d9bfc529fc91eedd6fd10fe0bc4ac8`. It is healthy, with 0 restarts since the deploy at 2026-12-10 03:34:05 UTC.
+- Caddy (`caddy:2.11.9-alpine`) has run since 2026-12-07 06:26:41 UTC with 0 restarts.
+- Watchdog, latest entry (2026-12-16 06:15 UTC): `OK … cert_hours_left=103 restarts_6h=0/3`, followed by "HEARTBEAT sent success signal".
 
 **Commits** (recorded separately):
 
@@ -84,22 +88,34 @@ Details: [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md), [MODEL_CARD_STAGE2.md](MO
 - Full public verification (`verify_public.sh`) last ran on 2026-12-07, against release `28a5744b7923`.
 - Evidence: [EVIDENCE.md](EVIDENCE.md).
 
-**Monitoring:**
+**Monitoring** (three layers, recorded separately):
 
-| Layer | Verified | Not yet verified |
+| Layer | What it checks | Evidence |
 |---|---|---|
-| Healthchecks.io heartbeat | Success pings accepted; a deliberate failure signal produced an email the owner received (2026-12-09) | |
-| GitHub uptime workflow, **manual runs** | Normal run succeeded; the deliberate failure run 48466902533 failed only at the simulated step, and the owner confirmed receiving its email; a second normal run succeeded (2026-12-10) | |
-| GitHub uptime workflow, **scheduled runs** | Workflow is `active`, on the default branch `main`, and parses; the same file ran manually | **No run with event `schedule` observed yet.** See EVIDENCE "Closeout checks" |
+| Server watchdog (`healthwatch.sh`, cron every 5 min, on the instance) | App health; HTTPS through the local Caddy with full certificate validation; hours left on the certificate; disk | 2026-12-10 00:00 → 2026-12-16 06:15 UTC: **1,804 runs, all `OK`**, none skipped. Lowest `cert_hours_left` was 78 (2026-12-13 22:00–22:10 UTC). It checks from inside the instance, not from the internet |
+| Healthchecks.io heartbeat (fed by the watchdog) | Each watchdog run pings, or sends `/fail`; the service emails if pings stop or fail | 1,804 success signals accepted (one per watchdog run) over the same period. A deliberate failure signal produced an email the owner received (2026-12-09) |
+| GitHub external probe (`uptime.yml`), **manual runs** | Public `/api/ready` with normal TLS validation; issuer, IP SAN, and at least 48 h left | 2026-12-10: normal ✅; deliberate failure run 48466902533 failed only at the simulated step, and the owner confirmed its email; normal ✅ |
+| GitHub external probe, **scheduled runs** | Same checks, from outside AWS | **Verified:** 9 runs with event `schedule`, all successful, from [48613994908](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48613994908) (2026-12-10 18:15:18 UTC) to [49730488709](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49730488709) (2026-12-16 05:56:12 UTC), all on `92f95f0`. The cron asks for hourly runs (about 150 in this period), but GitHub ran only 9, 6–16 hours apart. **This is not dependable hourly monitoring**; the watchdog and heartbeat are the primary alert path |
 
-**Certificate:**
-- Served at 04:03 UTC: serial `06601630686A70D9FBF5128A3911EC92A5EF` from Let's Encrypt YE1, valid 2026-12-07 05:21:52 → 2026-12-13 21:21:51 UTC.
-- Renewal schedule in Caddy's log (latest fetch 03:16:42 UTC):
-  - Let's Encrypt renewal window 12:15:42–15:26:31 UTC.
-  - Caddy's selected time 14:04:38 UTC.
-  - Caddy rechecks the schedule after 10:14:44 UTC.
-- No errors in the log.
-- **Automatic renewal in production has not happened yet.** It has only been observed against the Pebble test server.
+**Certificate renewal** (from Caddy's container log, which covers everything since the first certificate was issued on 2026-12-07, plus the served and stored certificates):
+
+| Certificate | Serial | Issuer | Valid (UTC) | Obtained by Caddy (UTC) |
+|---|---|---|---|---|
+| Original | `06601630686A70D9FBF5128A3911EC92A5EF` | Let's Encrypt YE1 | 2026-12-07 05:21:52 → 2026-12-13 21:21:51 | 2026-12-07 06:20:26 (first issuance) |
+| Renewal 1 (intermediate) | `059887653EDA0A778B098F215B8F3CE8E988` | Let's Encrypt | expires 2026-12-17 04:58:13 (start date not retained) | **2026-12-10 13:56:49**, automatic ("certificate renewed successfully"; started 13:56:41 by the ARI window) |
+| Renewal 2 (current) | `05BD4589FD72796BAC19CB7586D8112ED0EA` | Let's Encrypt YE2 | 2026-12-13 21:38:14 → 2026-12-20 13:38:13 | **2026-12-13 22:36:46**, automatic (started 22:36:41) |
+
+- **Every renewal was automatic.** Caddy was never restarted, and renewal was never forced. The log contains no renewal or ACME errors.
+- **The validity periods overlap:**
+  - Renewal 1 replaced the original in Caddy's cache 3.3 days before the original expired.
+  - Renewal 2 replaced Renewal 1 more than 3 days before Renewal 1 expired.
+- **Renewal 2's start date:** 21:38:14 is earlier than its issuance at 22:36:46 (Let's Encrypt backdates the start). It is 16 minutes after the original's expiry, but the original had already been replaced on 10 Dec, so this is not evidence of a gap.
+- **Now:** the public certificate (2026-12-16 06:02 UTC, `Verify return code: 0`) matches Caddy's stored certificate.
+
+**Evidence limits:**
+- The record shows unbroken certificate validity and every 5-minute on-host HTTPS check passing.
+- **Public** HTTPS availability between checks has not been measured. The GitHub probe sampled it only 9 times, and no external check runs every few minutes.
+- Renewal 1's start date and issuer intermediate weren't retained after it was replaced; only its serial and expiry are in the log.
 
 ## Rollback procedure and retained assets
 
@@ -128,7 +144,7 @@ Details: [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md), [MODEL_CARD_STAGE2.md](MO
 **Budget:** A$50/month limit; expected cost about A$20–21/month (Lightsail `small_3_2` US$12 + GST). There are no other paid resources.
 
 **Owner responsibilities:**
-1. **Certificate:** check once after 2026-12-11 02:30 AEDT that it renewed (RUNBOOK "Certificate renewal: production follow-up"). After that, Caddy renews automatically about every 6 days. The watchdog, heartbeat and uptime probe all alert once fewer than 48 hours remain.
+1. **Certificate:** Caddy renews automatically, about every 3 days (verified twice). No routine action is needed. If the watchdog or heartbeat reports fewer than 48 hours left, follow RUNBOOK "Certificate renewal: production follow-up".
 2. **Alerts:** act on heartbeat and uptime-failure emails using the RUNBOOK. Don't loop restarts or force certificate issuance.
 3. **Keep the schedule alive:** GitHub pauses scheduled workflows after 60 days without repository activity. Re-enable the workflow from the Actions tab if that happens.
 4. **SSH access:** if the home IP changes, re-run `provision.sh --apply` or use browser SSH.

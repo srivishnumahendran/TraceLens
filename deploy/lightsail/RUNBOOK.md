@@ -35,16 +35,16 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 
 ### Certificate renewal: production follow-up
 
-**Current certificate (checked 2026-12-07 06:50 UTC from the admin Mac, normal validation):** issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 UTC → **2026-12-13 21:21:51 UTC (14 December 08:21 AEDT)**.
+**Original certificate (checked 2026-12-07 06:50 UTC from the admin Mac, normal validation; historical):** issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 UTC → **2026-12-13 21:21:51 UTC (14 December 08:21 AEDT)**.
 
-**Renewal evidence so far (production):** Caddy has fetched Let's Encrypt's ARI renewal window and stored it with the certificate (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/16.178.65.23/16.178.65.23.json`). Suggested window 2026-12-10 12:15–15:26 UTC; Caddy's selected renewal time **2026-12-10 14:03 UTC (11 December 01:03 AEDT)**. This shows renewal is *scheduled*. It does not show that renewal succeeded.
+**Renewal evidence before the first renewal (historical, 2026-12-07 to 2026-12-10):** Caddy had fetched Let's Encrypt's ARI renewal window and stored it with the certificate (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/16.178.65.23/16.178.65.23.json`). Suggested window 2026-12-10 12:15–15:26 UTC; Caddy's selected renewal time **2026-12-10 14:03 UTC (11 December 01:03 AEDT)**. This shows renewal is *scheduled*. It does not show that renewal succeeded.
 
 | | Status |
 |---|---|
 | Renewal against the test server (Pebble, local) | ✅ observed repeatedly |
-| Renewal against Let's Encrypt production | ⏳ **not yet observed**; first check due **Friday 11 December 2026 (AEDT), any time after 02:00** |
+| Renewal against Let's Encrypt production | ✅ **observed twice, automatic** (checked 2026-12-16): 2026-12-10 13:56:49 UTC (serial `05988765…`) and 2026-12-13 22:36:46 UTC (serial `05BD4589…`, valid until 2026-12-20 13:38:13 UTC). No errors, no restart. Details: docs/EVIDENCE.md "Final closeout checks" |
 
-**First production renewal check: 11 December 2026.** From the project root on the Mac:
+**Renewal check** (first done 2026-12-16; now needed only after an alert). From the project root on the Mac:
 
 ```bash
 curl -vsS -o /dev/null https://16.178.65.23/api/ready 2>&1 | grep -E 'expire date|subjectAltName|issuer|HTTP/'
@@ -209,7 +209,7 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 | Layer | Mechanism | Covers | Cost | Status |
 |---|---|---|---|---|
 | On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ✅ **Active since 2026-12-09.** Owner-confirmed: a deliberate `/fail` signal (01:27:02 UTC) produced a "down" email received at 12:27 AEDT and a down state on the dashboard; scheduled success pings resumed at 01:30:03 UTC |
-| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**; **no scheduled run yet** (03:53 UTC) |
+| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**. Scheduled: 9 successful runs 2026-12-10 → 2026-12-16, but only every 6–16 h, not hourly. **Not dependable hourly monitoring**; the heartbeat is the primary alert path |
 | Journal | `journalctl -t tracelens-healthwatch` | everything above | free | ✅ active, but notifies nobody |
 
 Free tiers checked 2026-12-08: UptimeRobot's free plan does not check certificates or alert on expiry; Better Stack's docs say certificate-expiration alerts need a paid plan. Neither is used.
