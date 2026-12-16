@@ -4,7 +4,9 @@
 
 > **Research prototype.** Predictions and highlighted regions are model outputs, not proof of an image's origin. Do not use TraceLens as a forensic certification service.
 
-**Live demo:** <https://16.178.65.23/> · full public verification on 2026-12-07 (`tests/e2e/verify_public.sh`); the current release was smoke-checked on 2026-12-10, with normal certificate validation. It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived (about 6-day) Let's Encrypt certificate for the IP address. Caddy is set to renew it automatically; the first production renewal is due before 14 December 2026 (AEDT) and is checked by hand; if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md).
+**Live demo:** <https://16.178.65.23/> · full public verification on 2026-12-07 (`tests/e2e/verify_public.sh`); the current release was smoke-checked on 2026-12-10, with normal certificate validation. It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived (about 6-day) Let's Encrypt certificate for the IP address. Caddy renews it automatically (production renewals verified on 10 and 13 December 2026); if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md). Technical completion record: [docs/COMPLETION_RECORD.md](docs/COMPLETION_RECORD.md).
+
+*Historical screenshots from release `28a5744b7923` (2026-12-07). They predate the 2026-12-10 wording change, so they show the older result labels; the live app now says "Flagged as AI-generated" / "Not flagged as AI-generated".*
 
 ![TraceLens result view: model prediction, artifact signal, candidate regions and side-by-side evidence](docs/screenshots/after/desktop-result.png)
 

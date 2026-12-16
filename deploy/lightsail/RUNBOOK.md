@@ -1,6 +1,6 @@
 # TraceLens on Amazon Lightsail: runbook
 
-**Status (2026-12-07): deployed and publicly verified at <https://16.178.65.23/>.** Release `28a5744b7923` (image `sha256:4eb2b214…5fde`). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
+**Status (2026-12-10): release `97334810d4ec` deployed at <https://16.178.65.23/>** (image `sha256:a3a6f68d…4ac8`, deployed 2026-12-10 03:34 UTC, public smoke checks passed). Rollback image `tracelens:28a5744b7923` (`sha256:4eb2b214…5fde`, first verified 2026-12-07) is still loaded on the instance. Closeout summary: [docs/COMPLETION_RECORD.md](../../docs/COMPLETION_RECORD.md). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
 
 ## Architecture
 
@@ -35,16 +35,16 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 
 ### Certificate renewal: production follow-up
 
-**Current certificate (checked 2026-12-07 06:50 UTC from the admin Mac, normal validation):** issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 UTC → **2026-12-13 21:21:51 UTC (14 December 08:21 AEDT)**.
+**Original certificate (checked 2026-12-07 06:50 UTC from the admin Mac, normal validation; historical):** issuer Let's Encrypt `YE1`, SAN `IP Address:16.178.65.23`, serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid 2026-12-07 05:21:52 UTC → **2026-12-13 21:21:51 UTC (14 December 08:21 AEDT)**.
 
-**Renewal evidence so far (production):** Caddy has fetched Let's Encrypt's ARI renewal window and stored it with the certificate (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/16.178.65.23/16.178.65.23.json`). Suggested window 2026-12-10 12:15–15:26 UTC; Caddy's selected renewal time **2026-12-10 14:03 UTC (11 December 01:03 AEDT)**. This shows renewal is *scheduled*. It does not show that renewal succeeded.
+**Renewal evidence before the first renewal (historical, 2026-12-07 to 2026-12-10):** Caddy had fetched Let's Encrypt's ARI renewal window and stored it with the certificate (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/16.178.65.23/16.178.65.23.json`). Suggested window 2026-12-10 12:15–15:26 UTC; Caddy's selected renewal time **2026-12-10 14:03 UTC (11 December 01:03 AEDT)**. This shows renewal is *scheduled*. It does not show that renewal succeeded.
 
 | | Status |
 |---|---|
 | Renewal against the test server (Pebble, local) | ✅ observed repeatedly |
-| Renewal against Let's Encrypt production | ⏳ **not yet observed**; first check due **Friday 11 December 2026 (AEDT), any time after 02:00** |
+| Renewal against Let's Encrypt production | ✅ **observed twice, automatic** (checked 2026-12-16): 2026-12-10 13:56:49 UTC (serial `05988765…`) and 2026-12-13 22:36:46 UTC (serial `05BD4589…`, valid until 2026-12-20 13:38:13 UTC). No errors, no restart. Details: docs/EVIDENCE.md "Final closeout checks" |
 
-**First production renewal check: 11 December 2026.** From the project root on the Mac:
+**Renewal check** (first done 2026-12-16; now needed only after an alert). From the project root on the Mac:
 
 ```bash
 curl -vsS -o /dev/null https://16.178.65.23/api/ready 2>&1 | grep -E 'expire date|subjectAltName|issuer|HTTP/'
@@ -190,7 +190,7 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 | Restart | `touch .maintenance && docker compose restart; rm -f .maintenance` (the flag stops the watchdog "recovering" containers you are restarting; containers also restart on crash/reboot: `restart: unless-stopped`, Docker enabled at boot) |
 | Release a new version | On the Mac: commit → `docker compose build` → `bash scripts/verify_docker.sh` → `bash deploy/lightsail/ship-image.sh $IP` |
 | Roll back | `releases.log` lists previous tags. `touch .maintenance; sed -i 's/^TRACELENS_TAG=.*/TRACELENS_TAG=<previous tag>/' .env; docker compose up -d; rm -f .maintenance` (older images stay loaded until pruned). For the first release there is no earlier image: roll back by shipping an earlier verified archive with `RELEASE=<tag> bash deploy/lightsail/ship-image.sh 16.178.65.23` |
-| Disk clean-up | `docker image prune -a --filter until=168h` (keeps the running image) |
+| Disk clean-up | `docker image prune -a --filter until=168h` keeps the running image but **also deletes the tagged rollback image** once it is a week old. Prefer `docker image prune` (untagged images only) unless the disk is short; the watchdog logs disk use. If the rollback image is removed, its archive remains on the Mac |
 | Your home IP changed (SSH refused) | Re-run `bash deploy/lightsail/provision.sh --apply` (it updates the SSH rule to your current IP), or use the Lightsail console's browser SSH |
 
 ### Watchdog (`healthwatch.sh`, cron every 5 min, logs to `journalctl -t tracelens-healthwatch`)
@@ -209,7 +209,7 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 | Layer | Mechanism | Covers | Cost | Status |
 |---|---|---|---|---|
 | On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ✅ **Active since 2026-12-09.** Owner-confirmed: a deliberate `/fail` signal (01:27:02 UTC) produced a "down" email received at 12:27 AEDT and a down state on the dashboard; scheduled success pings resumed at 01:30:03 UTC |
-| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**; **no scheduled run yet** (03:53 UTC) |
+| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**. Scheduled: 9 successful runs 2026-12-10 → 2026-12-16, but only every 6–16 h, not hourly. **Not dependable hourly monitoring**; the heartbeat is the primary alert path |
 | Journal | `journalctl -t tracelens-healthwatch` | everything above | free | ✅ active, but notifies nobody |
 
 Free tiers checked 2026-12-08: UptimeRobot's free plan does not check certificates or alert on expiry; Better Stack's docs say certificate-expiration alerts need a paid plan. Neither is used.
@@ -243,7 +243,7 @@ aws lightsail get-instance-snapshots --region ap-southeast-2 --query 'instanceSn
 ## Known limits
 
 - The certificate covers the IPv4 address only. The instance also has a public IPv6 address (`2406:da1c:1a85:1600:a911:a26:d998:b25f`), which would show a name-mismatch error; only the IPv4 URL is published.
-- AWS operations so far used the root user via `aws login`. Create an IAM identity with Lightsail-only permissions before routine use.
+- The initial deployment used the root user via `aws login`. Since 2026-12-08, operations use the scoped `tracelens-operator` identity (`--profile tracelens-operator`).
 
 - Single instance and a single worker: there is no redundancy, and analyses run one at a time. At most 2 can be in flight (running + queued); anything more gets 429. Each client is limited to 20 analyses per minute.
 - Uploads are held only for the request (in memory, or a temporary file over 1 MB that is deleted afterwards) and are not stored. Caddy and app access logs contain client IPs and paths, and they rotate.

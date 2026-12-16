@@ -490,3 +490,81 @@ Changes: result wording in the UI, generated report and downloaded `.txt` report
 - **Failure-notification email:** **received (owner-confirmed, 2026-12-10)** for the deliberate failure run 48466902533. This covers a manually started run, so the email went to the person who started it. Delivery for a failed *scheduled* run hasn't been observed.
 - **Scheduled runs:** **none yet** at 03:48 UTC, 35 minutes after the workflow reached `main` (hourly cron at :17). Scheduled-run success is recorded separately once a `schedule` run has completed.
 - **Certificate (read-only, 03:48 UTC):** unchanged. Serial `06601630…`, expiry 2026-12-13 21:21:51 UTC; renewal still pending.
+
+# Closeout checks (2026-12-10, read-only)
+
+Nothing was restarted, redeployed or forced. Summary: [COMPLETION_RECORD.md](COMPLETION_RECORD.md).
+
+| Check | Result |
+|---|---|
+| `main` | `92f95f06d6af` (PR #2 squash, merged 04:02:18 UTC); CI run 48468907409 passed (frontend, backend, deployment scripts, container) |
+| Branch preservation | Content comparison, not ancestry. `tracelens/dev` tip `033804b` (PR #1 head) has files identical to `a9cbe50`. `tracelens/deploy-97334810d4ec` tip `8e69ff1` (PR #2 head) has files identical to `92f95f0`. Both branches were then deleted locally and on GitHub |
+| Readiness (04:09 UTC) | `https://16.178.65.23/api/ready` → `ready:true`; `/` 200; normal TLS validation |
+| Running identity | `tracelens:97334810d4ec`, image `sha256:a3a6f68d…4ac8`, healthy, started 03:34:05 UTC, 0 restarts. Caddy started 2026-12-07 06:26:41 UTC, 0 restarts |
+| Watchdog | 04:00 and 04:05 UTC: `OK … cert_hours_left=89 restarts_6h=0/3`, each followed by "HEARTBEAT sent success signal" |
+| Rollback | `tracelens:28a5744b7923` (`4eb2b214572d`) still loaded on the instance. On the Mac, archives `tracelens-97334810d4ec.tar.gz` and `tracelens-28a5744b7923.tar.gz` pass `shasum -c` |
+| Checkpoints | SHA-256 `40a30bf1…8127` (Stage 1) and `e34135ce…c5fc` (Stage 2), unchanged |
+| Uptime workflow, **scheduled** | **No run with event `schedule` yet** (checked once at 04:08 UTC, then every 2 minutes from 04:09 to 05:05 UTC, last at 05:05:41 UTC). This spans the 04:17 UTC cron slot. The workflow is `active` at `.github/workflows/uptime.yml` on the default branch `main` (since 03:13 UTC), the repository is public and not archived, and the same file ran manually three times. GitHub can delay or skip scheduled runs, especially soon after a workflow is added; no configuration defect was found, so nothing was changed. The manual runs (above) do not prove scheduling |
+| Certificate (04:03 and 05:05 UTC) | Still serial `06601630686A70D9FBF5128A3911EC92A5EF`, expiry 2026-12-13 21:21:51 UTC. Caddy log: renewal info fetched 03:16:42 UTC; window 12:15:42–15:26:31 UTC; selected 14:04:38 UTC (11 Dec 01:04 AEDT); next recheck after 10:14:44 UTC; no errors. **Production renewal not yet due, so not observed** |
+
+# Final closeout checks (2026-12-16, read-only)
+
+Nothing was restarted, redeployed or forced. The only change was to the firewall: the existing admin SSH rule was updated to the admin's current IPv4 /32 with `provision.sh --apply`, after its plan showed that was the only change. Ports 80/443 (IPv4 and IPv6) and Lightsail browser SSH are unchanged, and SSH is not open to everyone. Summary: [COMPLETION_RECORD.md](COMPLETION_RECORD.md).
+
+**Scheduled uptime runs (`uptime.yml`, event `schedule`; manual runs excluded):** 9 runs, all `success`, all on `92f95f0`.
+
+| Run | Started (UTC) |
+|---|---|
+| [48613994908](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48613994908) | 2026-12-10 18:15:18 |
+| [48752495513](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48752495513) | 2026-12-11 09:16:16 |
+| [48919876602](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/48919876602) | 2026-12-12 02:33:17 |
+| [49008083274](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49008083274) | 2026-12-12 18:08:37 |
+| [49082424292](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49082424292) | 2026-12-13 07:33:36 |
+| [49180744098](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49180744098) | 2026-12-13 23:46:22 |
+| [49303388361](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49303388361) | 2026-12-14 13:59:55 |
+| [49529110547](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49529110547) | 2026-12-15 11:25:50 |
+| [49730488709](https://github.com/srivishnumahendran/evidence-based-ai-image-forensics/actions/runs/49730488709) | 2026-12-16 05:56:12 |
+
+The cron requests an hourly run, about 150 in this period. GitHub ran 9, between 6 and 16 hours apart. Scheduled execution is verified, but **this is not dependable hourly monitoring**. The server watchdog and Healthchecks.io heartbeat (below) are a separate, on-host layer and remain the primary alert path.
+
+**Certificate renewal (Caddy container log, read over SSH):**
+- The log starts with the container on 2026-12-07 and includes the rotated file, so every Caddy event since the first issuance is present.
+- Caddy (`caddy:2.11.9-alpine`) has run since 2026-12-07 06:26:41 UTC, with 0 restarts.
+
+| Event (UTC) | Log evidence |
+|---|---|
+| 2026-12-07 06:20:26 | First certificate obtained: serial `06601630686A70D9FBF5128A3911EC92A5EF`, valid to 2026-12-13 21:21:51 |
+| 2026-12-10 13:56:41 | "certificate needs renewal based on ARI window" (window 12:15:42–15:26:31, selected 14:03:03); "attempting certificate renewal" with 79.4 h remaining |
+| 2026-12-10 13:56:49 | "certificate renewed successfully", serial `059887653EDA0A778B098F215B8F3CE8E988`; "replaced certificate in cache", new expiry 2026-12-17 04:58:13 |
+| 2026-12-13 22:36:41 | ARI window reached again (window 19:52:05–23:02:54, selected 22:36:52); "attempting certificate renewal" with 78.4 h remaining |
+| 2026-12-13 22:36:46 | "certificate renewed successfully", serial `05BD4589FD72796BAC19CB7586D8112ED0EA`; "replaced certificate in cache", new expiry 2026-12-20 13:38:13 |
+
+- Apart from the 2026-12-07 setup and restart test, the log has no ACME, renewal, TLS or other error or warning entries.
+- Each renewal happened while the certificate being replaced still had more than 78 hours left, so the certificates' validity periods overlap.
+- The current certificate's start date (2026-12-13 21:38:14 UTC) comes from Let's Encrypt backdating. It doesn't mean the site lacked a valid certificate: Renewal 1 was being served at that time.
+
+**Certificates now (2026-12-16):**
+
+| Source | Serial | Details |
+|---|---|---|
+| Stored by Caddy | `05BD4589FD72796BAC19CB7586D8112ED0EA` | Let's Encrypt YE2, valid 2026-12-13 21:38:14 → 2026-12-20 13:38:13 UTC |
+| Served publicly (06:02 and 06:18 UTC) | `05BD4589FD72796BAC19CB7586D8112ED0EA` | curl "SSL certificate verify ok", SAN matches `16.178.65.23`, expiry 2026-12-20 13:38:13 GMT; openssl `Verify return code: 0 (ok)` |
+
+**Health and identity (2026-12-16):**
+- **`/api/ready`:** 200 `{"ready":true,"state":"ready",…}`; `/` returns HTTP/2 200.
+- **Running services:**
+  - `tracelens:97334810d4ec` (`sha256:a3a6f68d…4ac8`), healthy, started 2026-12-10 03:34:05 UTC, 0 restarts.
+  - Caddy: 0 restarts.
+- **Rollback image:** `tracelens:28a5744b7923` (`4eb2b214572d`) still loaded.
+- **Watchdog journal (on-host, 2026-12-10 00:00 → 2026-12-16 06:15 UTC):**
+  - 1,804 runs, all `OK`, with 1,804 "HEARTBEAT sent success signal". That is one run every 5 minutes, none missing.
+  - No `WARN`, `FAIL` or `RECOVER` entries.
+  - Lowest `cert_hours_left` was 78 (2026-12-13 22:00–22:10 UTC, just before Renewal 2).
+
+**Evidence limits:**
+- Verified:
+  - automatic renewal (twice);
+  - unbroken certificate validity;
+  - every 5-minute on-host HTTPS check passing, with full certificate validation through the local Caddy.
+- Not established: public HTTPS availability *between* checks. The external probe sampled it 9 times, and nothing outside AWS checks every few minutes.
+- Not retained: Renewal 1's start date and intermediate. Only its serial and expiry are in the log.
