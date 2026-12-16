@@ -181,6 +181,18 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
     --statistics Maximum Average --query 'metricData[].[timestamp,average,maximum]' --output text; done
 ```
 
+## Co-hosted CareerOS at /careeros/
+
+Since 2026-12-16 this instance also serves **CareerOS** at `https://<ip>/careeros/`. It is a separate project with its own image, settings and secrets, in `/opt/careeros`, and is documented in the CareerOS repository (`docs/DEPLOYMENT.md`).
+
+- **Shared change:** the only change on the TraceLens side is in `Caddyfile`:
+  - a `/careeros` route to `careeros:3000`;
+  - a path matcher (`@tracelens_paths`) so TraceLens's security headers do not apply under `/careeros`, which has its own.
+  - TraceLens's URLs, headers, app container, image and models are unchanged.
+- **Network:** CareerOS joins the `tracelens_default` network and publishes no port. Before `docker compose down` here, run `cd /opt/careeros && docker compose stop`, because the network has CareerOS attached. `docker compose up -d` and `ship-image.sh` are unaffected.
+- **Memory:** CareerOS is capped at 320 MiB, with `oom_score_adj: 500` so the kernel stops it before TraceLens.
+- **Detach CareerOS:** restore `/opt/tracelens/Caddyfile.before-careeros` in place and restart Caddy. The CareerOS repository's `deploy/shared-tracelens/rollback-route.sh` does this and checks TraceLens.
+
 ## Operations
 
 | Task | Command (on the instance, in `/opt/tracelens`) |
