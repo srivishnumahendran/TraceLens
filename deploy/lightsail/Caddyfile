@@ -1,5 +1,6 @@
 # Shared reverse proxy with publicly trusted HTTPS on the server's public IPv4 address.
-# Routes: /tracelens/ (TraceLens), /careeros/ (CareerOS), / (temporary redirect to /tracelens/).
+# Routes: /tracelens/ (TraceLens), /careeros/ (CareerOS), /guardianswarm/ (reserved),
+# / (temporary redirect to /tracelens/).
 #
 # TRACELENS_SITE_ADDRESS: the Lightsail static IP (e.g. 203.0.113.10), or later a domain name.
 # Caddy's DEFAULT for an IP address is its internal (untrusted) CA, so the issuer is set
@@ -42,6 +43,14 @@
 	}
 }
 
+(not_found) {
+	header {
+		X-Content-Type-Options nosniff
+		-Server
+	}
+	respond "Not found" 404
+}
+
 {$TRACELENS_SITE_ADDRESS} {
 	tls {
 		issuer acme {
@@ -65,7 +74,7 @@
 		# (Interview Practice recording), both of which TraceLens's policy forbids.
 		header {
 			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-			Permissions-Policy "camera=(), microphone=(self), geolocation=(), interest-cohort=()"
+			Permissions-Policy "camera=(), microphone=(self), geolocation=()"
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer
 			X-Frame-Options DENY
@@ -84,14 +93,14 @@
 		import tracelens_headers
 		reverse_proxy tracelens:8502
 	}
-
-	# TEMPORARY: the pre-migration API URLs, for monitors and pages opened before the move.
-	# Remove this block before another site at / needs /api.
-	handle /api/* {
-		import tracelens_headers
-		reverse_proxy tracelens:8502
-	}
 	# ---- end TraceLens ----
+
+	# ---- GuardianSwarm (next project): path reserved, so that a site at / cannot claim it ----
+	# When it is deployed, replace this block with its own redir and handle, like the apps above.
+	@guardianswarm path /guardianswarm /guardianswarm/*
+	handle @guardianswarm {
+		import not_found
+	}
 
 	# Root: a TEMPORARY redirect (302, which browsers do not cache) until the portfolio site exists.
 	# To host it, replace this redir and the 404 block below with the portfolio's own handle block.
@@ -99,11 +108,7 @@
 
 	# Anything else is a real 404. Without this, Caddy answers unmatched paths with an empty 200.
 	handle {
-		header {
-			X-Content-Type-Options nosniff
-			-Server
-		}
-		respond "Not found" 404
+		import not_found
 	}
 
 	log
