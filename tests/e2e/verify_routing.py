@@ -2,7 +2,8 @@
 
 Usage:  python tests/e2e/verify_routing.py https://16.178.65.23
 Standard library only. Works against production and the local rehearsal (scripts/verify_routing.sh).
-Certificates are always validated.
+Certificates are always validated; if this Python has no root certificates (python.org builds on macOS),
+set SSL_CERT_FILE to certifi's bundle, as verify_public.sh does.
 """
 
 import json

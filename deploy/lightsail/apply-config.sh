@@ -29,6 +29,10 @@ expect() {  # expect <status> <path>: retries for up to 30 s
   for i in $(seq 1 15); do got=$(code "$2"); [ "$got" = "$1" ] && { echo "  ok    $2 $got"; return 0; }; sleep 2; done
   echo "  FAIL  $2 returned $got, expected $1"; return 1
 }
+expect_careeros() {  # only while the given Caddyfile routes to CareerOS, so it can also be detached
+  grep -q 'reverse_proxy careeros:3000' "$1" || { echo "  skip  /careeros/ (not routed)"; return 0; }
+  expect 200 /careeros/ && expect 200 /careeros/api/ready
+}
 install_files() {  # write in place: the Caddyfile is a single-file bind mount, so its inode must not change
   local f; for f in "${FILES[@]}"; do cat "$1/$f" > "$f"; done; chmod 755 healthwatch.sh
 }
@@ -40,7 +44,7 @@ rollback() {
   echo "Rolling back to $backup"
   touch .maintenance; trap 'rm -f .maintenance' EXIT
   install_files "$backup"; restart
-  { expect 200 /api/ready && expect 200 /careeros/ && expect 200 /careeros/api/ready; } \
+  { expect 200 /api/ready && expect_careeros Caddyfile; } \
     || { log "config rolled back to $backup, but CHECKS FAILED"; return 1; }
   log "config rolled back to $backup"
 }
@@ -48,7 +52,7 @@ rollback() {
 case $1 in
   --rollback) rollback "${2:?usage: apply-config.sh --rollback <backup-directory>}" ;;
   --apply)
-    echo "Before:"; expect 200 /api/ready; expect 200 /careeros/; expect 200 /careeros/api/ready
+    echo "Before:"; expect 200 /api/ready; expect_careeros Caddyfile
     docker run --rm -e TRACELENS_SITE_ADDRESS="$SITE" -e TRACELENS_ACME_CA=https://acme-v02.api.letsencrypt.org/directory \
       -v "$DIR/staged/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.11.9-alpine \
       caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/tmp/caddy-validate.log 2>&1 \
@@ -62,7 +66,7 @@ case $1 in
     fi
     touch .maintenance; trap 'rm -f .maintenance' EXIT
     if install_files staged && restart && echo "After:" && expect 302 / && expect 200 /tracelens/ \
-        && expect 200 /tracelens/api/ready && expect 200 /api/ready && expect 200 /careeros/ && expect 200 /careeros/api/ready; then
+        && expect 200 /tracelens/api/ready && expect 200 /api/ready && expect_careeros Caddyfile; then
       log "config applied (backup: $BACKUP)"
     else
       rollback "$BACKUP"; exit 1

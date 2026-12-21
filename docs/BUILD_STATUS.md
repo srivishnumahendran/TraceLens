@@ -1,6 +1,6 @@
 # TraceLens — Build Status
 
-**Last updated:** 2026-12-16. **Technical status: COMPLETE** (release `97334810d4ec` deployed; PRs #1 and #2 merged, `main` at `92f95f0`; scheduled uptime runs and two automatic production certificate renewals verified; see [COMPLETION_RECORD.md](COMPLETION_RECORD.md)). Publication and licence decisions remain unresolved · **v1.1 deployed and publicly verified at <https://16.178.65.23/>** (Let's Encrypt certificate for the IP address; no domain).
+**Last updated:** 2026-12-21. **Technical status: COMPLETE** (release `97334810d4ec` deployed; PRs #1 and #2 merged, `main` at `92f95f0`; scheduled uptime runs and two automatic production certificate renewals verified; see [COMPLETION_RECORD.md](COMPLETION_RECORD.md)). Publication and licence decisions remain unresolved · **v1.1 deployed and publicly verified at <https://16.178.65.23/tracelens/>** (at `/` until 2026-12-21) (Let's Encrypt certificate for the IP address; no domain).
 
 | Area | Status |
 |---|---|
@@ -11,6 +11,7 @@
 | M4: Lightsail provisioning (Sydney) | ✅ `tracelens-1` + static IP `16.178.65.23` |
 | M4: public verification with normal certificate validation | ✅ `tests/e2e/verify_public.sh 16.178.65.23` → ALL PASSED (2026-12-07 17:20 AEDT, release `28a5744b7923`) |
 | Release `97334810d4ec` (corrected result wording) | ✅ deployed 2026-12-10 03:34 UTC with `ship-image.sh`; bounded public smoke checks passed (API 31/31, browser 54/54); see below |
+| Move to `/tracelens/` | ✅ applied 2026-12-21 03:46 UTC with the same image; `verify_public.sh` → ALL PASSED (API 31/31, browser 56/56). The root `/api/*` URLs stay until the updated `uptime.yml` is on `main` (RUNBOOK "Public paths") |
 | Documentation PR #2 | ✅ squash-merged into `main` as `92f95f0` (2026-12-10 04:02 UTC); CI on `main` passed. Branches `tracelens/dev` and `tracelens/deploy-97334810d4ec` deleted after content comparison showed both fully preserved in `main` |
 
 Details: [EVIDENCE.md](EVIDENCE.md) · Operations, rollback, teardown: [deploy/lightsail/RUNBOOK.md](../deploy/lightsail/RUNBOOK.md) · Study list: [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md)
@@ -21,7 +22,7 @@ Details: [EVIDENCE.md](EVIDENCE.md) · Operations, rollback, teardown: [deploy/l
 
 | Item | Value |
 |---|---|
-| Public URL | `https://16.178.65.23/` (HTTP redirects with 308) |
+| Public URL | `https://16.178.65.23/tracelens/` (HTTP redirects with 308; `/` redirects here with a temporary 302). All paths: RUNBOOK "Public paths" |
 | Deployed | 2026-12-10 03:34 UTC (`releases.log`: `28a5744b7923 -> 97334810d4ec`) |
 | Source revision of the image (build identity) | `97334810d4ec065473439b6195d3ad6e90aff057` (branch `tracelens/dev`), the commit the image was built and verified from |
 | Merged source on `main` | `a9cbe50d7d36417de518a97302b192323769c89f` (squash merge of PR #1). Its image inputs (`api_server.py`, `server/`, `src/`, `frontend/`, `Dockerfile`, `.dockerignore`, requirements) are identical to `97334810d4ec`; the only other differences are documentation. The image was **not** rebuilt from the squash commit |

@@ -68,6 +68,8 @@ Details: [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md), [MODEL_CARD_STAGE2.md](MO
 
 ## Production verification, monitoring and certificate evidence
 
+> **Since 2026-12-21** TraceLens is at `https://16.178.65.23/tracelens/`, with the same image. The URLs below are those used at the time of each check. See EVIDENCE.md "Move to /tracelens/".
+
 **Live deployment** (checked 2026-12-10 04:09 UTC and again 2026-12-16 06:02–06:17 UTC):
 - `https://16.178.65.23/api/ready` returns 200 with `ready:true` under normal TLS validation (on 2026-12-10, `/` also returned 200).
 - Service `tracelens` runs `tracelens:97334810d4ec`, image ID `sha256:a3a6f68db4c9bc6e57aaebafeda996c4e9d9bfc529fc91eedd6fd10fe0bc4ac8`. It is healthy, with 0 restarts since the deploy at 2026-12-10 03:34:05 UTC.
@@ -128,7 +130,7 @@ Details: [MODEL_CARD_STAGE1.md](MODEL_CARD_STAGE1.md), [MODEL_CARD_STAGE2.md](MO
   rm -f .maintenance
   ```
 
-  Then, from the Mac, confirm `curl -fsS https://16.178.65.23/api/ready` reports `"ready":true` and run the checks in RUNBOOK "3. Verify".
+  Then, from the Mac, confirm `curl -fsS https://16.178.65.23/tracelens/api/ready` reports `"ready":true` and run the checks in RUNBOOK "3. Verify".
 - **Rollback image:** `tracelens:28a5744b7923` (ID `sha256:4eb2b214…`) is still loaded on the instance (checked 2026-12-10).
 - **Release archives on the admin Mac** (`outputs/api/release/`, not in Git; both pass `shasum -c` on 2026-12-10):
   - `tracelens-97334810d4ec.tar.gz`, SHA-256 `91701eba…8ac9`.
