@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash tests/deploy/test_healthwatch.sh
-      - run: for f in deploy/lightsail/*.sh deploy/lightsail/iam/*.sh scripts/verify_docker.sh tests/e2e/verify_public.sh; do bash -n "$f" || exit 1; done
+      - run: for f in deploy/lightsail/*.sh deploy/lightsail/iam/*.sh scripts/verify_docker.sh scripts/verify_routing.sh tests/e2e/verify_public.sh; do bash -n "$f" || exit 1; done
 
   container:
     name: Container build + import hygiene
@@ -84,5 +84,7 @@ jobs:
           for _ in $(seq 1 90); do curl -sf http://127.0.0.1:8502/api/ready && break; sleep 2; done
           curl -sf http://127.0.0.1:8502/api/ready
           python3 tests/e2e/verify_api.py http://127.0.0.1:8502
+      - name: Production routing (Caddyfile + Compose) serves the app under /tracelens/
+        run: bash scripts/verify_routing.sh ci
       - if: always()
         run: docker logs tl 2>&1 | tail -50 || true

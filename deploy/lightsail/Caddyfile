@@ -1,4 +1,5 @@
-# TraceLens reverse proxy with publicly trusted HTTPS on the server's public IPv4 address.
+# Shared reverse proxy with publicly trusted HTTPS on the server's public IPv4 address.
+# Routes: /tracelens/ (TraceLens), /careeros/ (CareerOS), / (temporary redirect to /tracelens/).
 #
 # TRACELENS_SITE_ADDRESS: the Lightsail static IP (e.g. 203.0.113.10), or later a domain name.
 # Caddy's DEFAULT for an IP address is its internal (untrusted) CA, so the issuer is set
@@ -26,6 +27,21 @@
 	}
 }
 
+# TraceLens's own security headers, imported only by its routes: every app on this address sets its own.
+(tracelens_headers) {
+	header {
+		# Same-origin only. The one inline script (theme set before first paint, frontend/index.html)
+		# is allowed by hash; tests/test_server.py fails if the script and this hash drift apart.
+		# Evidence images are data: URLs and previews are blob: URLs.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Gbh1rTxJrqXBNDBrTcGfGR0Yim9wHIqwFoPoCSQRVqc='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+}
+
 {$TRACELENS_SITE_ADDRESS} {
 	tls {
 		issuer acme {
@@ -41,9 +57,8 @@
 
 	encode zstd gzip
 
-
 	# ---- CareerOS: separate Compose project in /opt/careeros, served at /careeros/ ----
-	# To detach: restore Caddyfile.before-careeros and restart Caddy (see CareerOS docs/DEPLOYMENT.md).
+	# To detach: delete this block and apply with apply-config.sh (RUNBOOK, "Co-hosted CareerOS").
 	redir /careeros /careeros/ 308
 	handle /careeros/* {
 		# CareerOS's own policy: it needs inline styles (React/motion) and the microphone
@@ -60,20 +75,35 @@
 	}
 	# ---- end CareerOS ----
 
-	reverse_proxy tracelens:8502
+	# ---- TraceLens: served at /tracelens/ ----
+	# The prefix is stripped here, so the app keeps its own routes (/, /assets, /api) and Docker's
+	# internal health check is unaffected. compose.yaml sets UVICORN_ROOT_PATH to the same prefix so
+	# that URLs the app generates (redirects, OpenAPI) include it.
+	redir /tracelens /tracelens/ 308
+	handle_path /tracelens/* {
+		import tracelens_headers
+		reverse_proxy tracelens:8502
+	}
 
-	# CareerOS is served under /careeros with its own headers (see the CareerOS block below).
-	@tracelens_paths not path /careeros /careeros/*
-	header @tracelens_paths {
-		# Same-origin only. The one inline script (theme set before first paint, frontend/index.html)
-		# is allowed by hash; tests/test_server.py fails if the script and this hash drift apart.
-		# Evidence images are data: URLs and previews are blob: URLs.
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-Gbh1rTxJrqXBNDBrTcGfGR0Yim9wHIqwFoPoCSQRVqc='; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-		X-Frame-Options DENY
-		-Server
+	# TEMPORARY: the pre-migration API URLs, for monitors and pages opened before the move.
+	# Remove this block before another site at / needs /api.
+	handle /api/* {
+		import tracelens_headers
+		reverse_proxy tracelens:8502
+	}
+	# ---- end TraceLens ----
+
+	# Root: a TEMPORARY redirect (302, which browsers do not cache) until the portfolio site exists.
+	# To host it, replace this redir and the 404 block below with the portfolio's own handle block.
+	redir / /tracelens/ 302
+
+	# Anything else is a real 404. Without this, Caddy answers unmatched paths with an empty 200.
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			-Server
+		}
+		respond "Not found" 404
 	}
 
 	log

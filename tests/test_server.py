@@ -180,6 +180,15 @@ def test_head_index_is_allowed(client):
     assert client.head("/").status_code in {200, 503}  # 503 only when the React build is missing
 
 
+def test_app_works_under_a_public_path_prefix():
+    """Production: Caddy strips /tracelens and uvicorn (UVICORN_ROOT_PATH) puts it back as root_path."""
+    with TestClient(create_app(), root_path="/tracelens", follow_redirects=False) as prefixed:
+        assert prefixed.get("/tracelens/api/health").status_code == 200
+        redirect = prefixed.get("/tracelens/api/health/")
+        assert redirect.status_code == 307 and redirect.headers["location"].endswith("/tracelens/api/health")
+        assert "/tracelens/openapi.json" in prefixed.get("/tracelens/docs").text
+
+
 # --- real CPU inference (checkpoints required) ---------------------------------------------
 
 

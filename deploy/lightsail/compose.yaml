@@ -19,6 +19,9 @@ services:
       # Trust X-Forwarded-For so the rate limit sees real client IPs. Safe only because port
       # 8502 is not published: the sole client of this container is Caddy.
       FORWARDED_ALLOW_IPS: "*"
+      # Public path prefix, stripped by Caddy (Caddyfile). uvicorn reads this as --root-path, so
+      # redirects and OpenAPI URLs include it; unprefixed requests (the health check) still work.
+      UVICORN_ROOT_PATH: /tracelens
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8502/api/ready', timeout=5).status == 200 else 1)"]
       interval: 15s

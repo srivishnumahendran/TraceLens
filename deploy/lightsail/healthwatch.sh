@@ -79,7 +79,7 @@ if [ "$caddy_state" != running ]; then
   status=DEGRADED; edge="proxy-$caddy_state"
   bounded_restart caddy "proxy container $caddy_state"
 else
-  code=$(curl -sS --max-time 15 --connect-to "$SITE:443:127.0.0.1:443" -o /dev/null -w '%{http_code}' "https://$SITE/api/ready" 2>/dev/null)
+  code=$(curl -sS --max-time 15 --connect-to "$SITE:443:127.0.0.1:443" -o /dev/null -w '%{http_code}' "https://$SITE/tracelens/api/ready" 2>/dev/null)
   rc=$?
   case $rc in
     0)  if [ "$code" = 200 ]; then edge=ok
