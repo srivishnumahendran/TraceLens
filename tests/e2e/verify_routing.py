@@ -64,9 +64,8 @@ def main():
         check(f"asset {path}", path.startswith("/tracelens/") and status == 200
               and "text/html" not in headers.get("Content-Type", ""), str(status))
 
-    for path in ("/tracelens/api/ready", "/api/ready"):  # the second is the temporary pre-migration URL
-        status, _, body = get(origin + path)
-        check(f"{path} reports ready", status == 200 and json.loads(body).get("ready") is True, str(status))
+    status, _, body = get(origin + "/tracelens/api/ready")
+    check("/tracelens/api/ready reports ready", status == 200 and json.loads(body).get("ready") is True, str(status))
     status, headers, _ = get(origin + "/tracelens/api/health/")
     check("app-generated redirect keeps the prefix",
           status == 307 and urlsplit(headers.get("Location", "")).path == "/tracelens/api/health", headers.get("Location", ""))
@@ -82,7 +81,7 @@ def main():
     status, _, _ = get(origin + "/careeros/api/ready")
     check("/careeros/api/ready", status == 200, str(status))
 
-    for path in ("/guardianswarm/", "/assets/", "/tracelensx", "/does-not-exist"):
+    for path in ("/guardianswarm", "/guardianswarm/", "/api/ready", "/api/analyze", "/assets/", "/tracelensx", "/does-not-exist"):
         status, _, _ = get(origin + path)
         check(f"{path} is 404 (no catch-all)", status == 404, str(status))
 
