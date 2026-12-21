@@ -30,12 +30,11 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 | `/tracelens/` | TraceLens | Caddy strips `/tracelens`; `UVICORN_ROOT_PATH` in `compose.yaml` keeps generated redirects and OpenAPI URLs correct. `/tracelens` → 308 |
 | `/careeros/` | CareerOS | Prefix kept (its image is built with `BASE_PATH=/careeros`). `/careeros` → 308 |
 | `/` | Caddy | **Temporary** 302 to `/tracelens/`, until a portfolio site is hosted there |
-| `/api/*` | TraceLens | **Temporary**: the URLs used before 2026-12-21. See "Remove the temporary root API" |
-| anything else | Caddy | 404. `/guardianswarm/` is reserved for a future app |
+| `/guardianswarm/` | Caddy | 404. Reserved for GuardianSwarm by its own block, so a site at `/` cannot claim it |
+| anything else | Caddy | 404, including the root `/api/*` URLs used before 2026-12-21 |
 
 - **Add an app:** put it on the `tracelens_default` network without publishing a port, and add `redir /<app> /<app>/ 308` plus a `handle` (prefix kept) or `handle_path` (prefix stripped) block with its own headers.
 - **Host a site at `/`:** in the `Caddyfile`, replace `redir / /tracelens/ 302` and the final 404 `handle` block with that site's `handle` block. TraceLens does not need to move again. Also change the `expect 302 /` check in `apply-config.sh` and the root and 404 checks in `tests/e2e/verify_routing.py`.
-- **Remove the temporary root API:** do this only after the updated `uptime.yml` is on `main` and has passed. Confirm nothing else uses it (`docker compose logs caddy --since 48h | grep '"uri":"/api/'`; scanners do not count). Then delete the `handle /api/*` block, use `/tracelens/api/ready` in `apply-config.sh`'s checks, and drop `/api/ready` from `verify_routing.py`. After that, a rollback to a layout from before 2026-12-21 needs those checks changed back.
 
 Test any change with `bash scripts/verify_routing.sh <image-tag>`, then apply it as in "Change the configuration".
 
@@ -225,7 +224,7 @@ Since 2026-12-16 this instance also serves **CareerOS** at `https://<ip>/careero
 - **Network:** CareerOS joins the `tracelens_default` network and publishes no port. Before `docker compose down` here, run `cd /opt/careeros && docker compose stop`, because the network has CareerOS attached. `docker compose up -d` and `ship-image.sh` are unaffected.
 - **Memory:** CareerOS is capped at 320 MiB, with `oom_score_adj: 500` so the kernel stops it before TraceLens.
 - **Detach CareerOS:** delete the block between `---- CareerOS` and `---- end CareerOS ----` in `Caddyfile`, run `apply-config.sh`, then `cd /opt/careeros && docker compose stop`. Re-attach with `apply-config.sh --rollback <backup>`.
-- **Do not use CareerOS's `rollback-route.sh` or `apply-route.sh`.** They were written for the layout before 2026-12-21, with TraceLens at `/`. The files they restore are now in `/opt/tracelens/backups/pre-subpath-layouts/`, so both scripts stop without changing anything. CareerOS's own `rollback-app.sh` (its image only) still works.
+- **CareerOS image only:** roll back with `/opt/careeros/rollback-app.sh`. CareerOS's former route scripts were removed from its repository on 2026-12-21, because they restored the layout with TraceLens at `/`. The files they used are kept in `/opt/tracelens/backups/pre-subpath-layouts/`.
 
 ## Operations
 

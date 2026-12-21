@@ -11,7 +11,7 @@
 | M4: Lightsail provisioning (Sydney) | ✅ `tracelens-1` + static IP `16.178.65.23` |
 | M4: public verification with normal certificate validation | ✅ `tests/e2e/verify_public.sh 16.178.65.23` → ALL PASSED (2026-12-07 17:20 AEDT, release `28a5744b7923`) |
 | Release `97334810d4ec` (corrected result wording) | ✅ deployed 2026-12-10 03:34 UTC with `ship-image.sh`; bounded public smoke checks passed (API 31/31, browser 54/54); see below |
-| Move to `/tracelens/` | ✅ applied 2026-12-21 03:46 UTC with the same image; `verify_public.sh` → ALL PASSED (API 31/31, browser 56/56). The root `/api/*` URLs stay until the updated `uptime.yml` is on `main` (RUNBOOK "Public paths") |
+| Move to `/tracelens/` | ✅ applied 2026-12-21 03:46 UTC with the same image; `verify_public.sh` → ALL PASSED (API 31/31, browser 56/56). PR #5 merged as `40cdacf`; the updated uptime workflow then passed on `main`, and the temporary root `/api/*` URLs were removed at 04:21 UTC. `/guardianswarm/` is reserved |
 | Documentation PR #2 | ✅ squash-merged into `main` as `92f95f0` (2026-12-10 04:02 UTC); CI on `main` passed. Branches `tracelens/dev` and `tracelens/deploy-97334810d4ec` deleted after content comparison showed both fully preserved in `main` |
 
 Details: [EVIDENCE.md](EVIDENCE.md) · Operations, rollback, teardown: [deploy/lightsail/RUNBOOK.md](../deploy/lightsail/RUNBOOK.md) · Study list: [LEARNING_BACKLOG.md](LEARNING_BACKLOG.md)

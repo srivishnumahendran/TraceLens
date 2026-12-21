@@ -596,3 +596,17 @@ TraceLens moved from `/` to `/tracelens/`, so that the server can host several a
 | Watchdogs | both `OK` at 03:50 UTC, the first run on the new configuration |
 
 The obsolete `interest-cohort` token was removed from TraceLens's `Permissions-Policy` header, because Chrome 159 reports it as an error. CareerOS's header still has it.
+
+### Cleanup after the move (2026-12-21)
+
+| Check | Result |
+|---|---|
+| Merge and uptime workflow | PR #5 merged as `40cdacf` (04:10 UTC). The updated workflow passed on that commit: manual [run 50726341469](https://github.com/srivishnumahendran/TraceLens/actions/runs/50726341469) (04:12 UTC). A scheduled run on it had not happened yet |
+| Users of the root `/api/*` URLs | Caddy's access log had no requests after 03:58 UTC (checked 04:14 UTC). The earlier ones came from this migration's own checks |
+| Local rehearsal | all routes passed, API 31/31. `apply-config.sh` applied the change, rolled back to the previous layout, and rolled back to the original layout with TraceLens at `/` |
+| Applied | 04:21:06 UTC; backup `/opt/tracelens/backups/20261221T042032Z`. The TraceLens container was not restarted |
+| Production routes | all passed: `/api/ready`, `/api/analyze` and `/guardianswarm/` return 404; `/` still returns 302 to `/tracelens/` |
+| TraceLens in production | API 31/31, browser 56/56, request behaviour 11/11; largest score difference from the baseline 4.2e-07 |
+| CareerOS in production | release `0c78ce1e22ca-careeros` (adds a favicon); no console messages in Chrome. A synthetic candidate went through extraction, job retrieval, analysis, CV generation, design, CV review and PDF with live Gemini (7 requests; 16 of 16 CV claims grounded) |
+
+The obsolete `interest-cohort` token was also removed from CareerOS's `Permissions-Policy` header.
