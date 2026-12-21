@@ -25,10 +25,11 @@ const shot = (page, name, opts = {}) => page.screenshot({ path: path.join(out, n
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: 'light', acceptDownloads: true })
 const page = await context.newPage()
-const consoleMsgs = [], pageErrors = [], failedReqs = [], badResponses = [], analyzePosts = []
+const appRequests = [], consoleMsgs = [], pageErrors = [], failedReqs = [], badResponses = [], analyzePosts = []
 page.on('console', m => { if (['error', 'warning'].includes(m.type())) consoleMsgs.push(`${m.type()}: ${m.text()}`) })
 page.on('pageerror', e => pageErrors.push(String(e)))
 page.on('requestfailed', r => failedReqs.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`))
+page.on('request', r => { if (r.url().startsWith('http')) appRequests.push(r.url()) })
 page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/analyze')) analyzePosts.push(r.url()) })
 page.on('response', r => { if (r.status() >= 400) badResponses.push(`${r.status()} ${r.request().method()} ${r.url()}`) })
 
@@ -47,6 +48,9 @@ check('analyse disabled before an image is chosen', await analyse.isDisabled())
 const vlmToggle = page.getByTestId('vlm-toggle')
 check('VLM switch off and disabled on a CPU server', !(await vlmToggle.isChecked()) && await vlmToggle.isDisabled())
 check('no third-party requests (fonts, analytics)', !(await page.evaluate(() => performance.getEntriesByType('resource').some(e => new URL(e.name).origin !== location.origin))))
+const reloaded = await page.reload({ waitUntil: 'networkidle' })
+await page.getByTestId('server-status').filter({ hasText: 'Ready' }).waitFor({ timeout: 60_000 })
+check('browser refresh works', reloaded.status() === 200 && page.url() === new URL(base).href, page.url())
 await shot(page, '01_initial.png', { fullPage: true })
 
 // 2. Upload + preview
@@ -181,6 +185,9 @@ await page.evaluate(() => window.scrollTo(0, 0))
 await shot(page, '08_mobile.png')
 
 // Console / network
+const prefix = new URL('.', base).href // the app must stay inside the path it is served from
+const outside = appRequests.filter(u => !u.startsWith(prefix))
+check(`every request stays under ${new URL(prefix).pathname}`, outside.length === 0, outside.join(' | ') || `${appRequests.length} requests`)
 const deliberate = badResponses.filter(s => /^400 POST .*\/api\/analyze$/.test(s))
 const unexpected = badResponses.filter(s => !deliberate.includes(s))
 check('no uncaught page errors', pageErrors.length === 0, pageErrors.join(' | '))

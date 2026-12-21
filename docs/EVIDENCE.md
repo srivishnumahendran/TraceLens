@@ -568,3 +568,31 @@ The cron requests an hourly run, about 150 in this period. GitHub ran 9, between
   - every 5-minute on-host HTTPS check passing, with full certificate validation through the local Caddy.
 - Not established: public HTTPS availability *between* checks. The external probe sampled it 9 times, and nothing outside AWS checks every few minutes.
 - Not retained: Renewal 1's start date and intermediate. Only its serial and expiry are in the log.
+
+## Move to /tracelens/ (2026-12-21)
+
+TraceLens moved from `/` to `/tracelens/`, so that the server can host several apps. Only the proxy, Compose and monitoring configuration changed. The image is still `tracelens:97334810d4ec` (`sha256:a3a6f68d…4ac8`), because the frontend already used relative URLs.
+
+**Local, before deployment** (production image, Compose file and Caddyfile, with the real CareerOS image):
+
+| Check | Result |
+|---|---|
+| `scripts/verify_routing.sh` | all routes passed; API 31/31 under `/tracelens/`; largest score difference from the baseline 2.4e-07 |
+| Browser journey / request behaviour | 56/56 / 11/11 |
+| pytest / watchdog scenarios | 143 passed / 19 passed |
+| `apply-config.sh` over HTTPS (local CA) | apply, explicit rollback, automatic rollback from a wrong route, refusal of an invalid file, detaching and re-attaching CareerOS: all as intended |
+| Rollback image `28a5744b7923` | all routes passed; scores within tolerance. It returns the verdict labels used before 2026-12-10, so the two label checks fail as expected |
+
+**Production** (applied 03:46:28 UTC; backup `/opt/tracelens/backups/20261221T034312Z`):
+
+| Check | Result |
+|---|---|
+| Interruption while applying (probe about every 0.8 s) | TraceLens about 23 s; CareerOS one failed probe |
+| Analysis of the two baseline images, before and after | every response field identical except `inference_seconds` |
+| `verify_public.sh 16.178.65.23` | ALL PASSED: public routes, API 31/31, browser 56/56, request behaviour 11/11, in-flight cap, rate limit |
+| `docker compose restart` | `/tracelens/api/ready` 200 again after 19 s; same certificate; API 31/31 and all routes passed again |
+| CareerOS | container not restarted; response headers and bodies identical before and after, apart from the random session cookie; page loads and refreshes in Chrome. Its AI features were not exercised. It logs one console 404 for `/favicon.ico`, as it did before the move |
+| Certificate | Let's Encrypt YE1, serial `05F1B11039137147B6BAF9D7EC217A656071`, 2026-12-20 10:58:25 → 2026-12-27 02:58:24 UTC. Caddy's log shows it was renewed automatically; the next renewal is scheduled for 2026-12-23 20:41 UTC |
+| Watchdogs | both `OK` at 03:50 UTC, the first run on the new configuration |
+
+The obsolete `interest-cohort` token was removed from TraceLens's `Permissions-Policy` header, because Chrome 159 reports it as an error. CareerOS's header still has it.

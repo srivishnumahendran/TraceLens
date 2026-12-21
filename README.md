@@ -4,7 +4,7 @@
 
 > **Research prototype.** Predictions and highlighted regions are model outputs, not proof of an image's origin. Do not use TraceLens as a forensic certification service.
 
-**Live demo:** <https://16.178.65.23/> · full public verification on 2026-12-07 (`tests/e2e/verify_public.sh`); the current release was smoke-checked on 2026-12-10, with normal certificate validation. It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived (about 6-day) Let's Encrypt certificate for the IP address. Caddy renews it automatically (production renewals verified on 10 and 13 December 2026); if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md). Technical completion record: [docs/COMPLETION_RECORD.md](docs/COMPLETION_RECORD.md).
+**Live demo:** <https://16.178.65.23/tracelens/> · full public verification on 2026-12-21 (`tests/e2e/verify_public.sh`), with normal certificate validation. It runs on a single small CPU server, so an analysis takes about 2 seconds and only two can be in progress at once. The certificate is a short-lived (about 6-day) Let's Encrypt certificate for the IP address. Caddy renews it automatically (production renewals verified on 10 and 13 December 2026); if the demo is down, see [docs/BUILD_STATUS.md](docs/BUILD_STATUS.md). Technical completion record: [docs/COMPLETION_RECORD.md](docs/COMPLETION_RECORD.md).
 
 *Historical screenshots from release `28a5744b7923` (2026-12-07). They predate the 2026-12-10 wording change, so they show the older result labels; the live app now says "Flagged as AI-generated" / "Not flagged as AI-generated".*
 
@@ -52,6 +52,7 @@ Browser (React + TypeScript)
    │  HTTPS
    ▼
 Caddy 2.11  (public deployment: Let's Encrypt certificate for the server's IP; HTTP→HTTPS; 25 MB body cap)
+   │  /tracelens/* → prefix stripped; the same proxy serves other apps under their own paths
    │  HTTP on a private Docker network
    ▼
 FastAPI + uvicorn (1 worker)  ── serves the built React app at /  and the JSON API at /api
@@ -107,6 +108,8 @@ Known limits: unseen generators, edited or recompressed photos, and images far f
 curl -F file=@outputs/vlm/step78_live_crops/image_17_original.png -F include_vlm=false http://127.0.0.1:8502/api/analyze | head -c 300
 ```
 
+On the public deployment these are under `https://16.178.65.23/tracelens/api/`.
+
 ## Testing
 
 ```bash
@@ -115,6 +118,7 @@ pytest -q                                   # unit, API and CPU inference regres
 ruff check server api_server.py tests/test_server.py
 npm --prefix frontend run lint && npm --prefix frontend run build
 bash scripts/verify_docker.sh               # full container verification and release archive (Docker + Chrome)
+bash scripts/verify_routing.sh <image-tag>  # production proxy routing under /tracelens/, rehearsed locally (Docker)
 ```
 
 Browser tests drive the locally installed Google Chrome with `playwright-core` (`npm --prefix tests/e2e ci`):
@@ -122,11 +126,11 @@ Browser tests drive the locally installed Google Chrome with `playwright-core` (
 - `tests/e2e/dashboard_journey.mjs` covers the full journey.
 - `tests/e2e/request_behaviour.mjs` covers stale responses, image replacement, "stop waiting", timeout, 429 and network errors.
 
-GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type-check, pytest, the watchdog scenarios and a container build on every push and PR. It uses no cloud credentials.
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs lint, type-check, pytest, the watchdog scenarios, a container build and the production routing rehearsal on every push and PR. It uses no cloud credentials.
 
 ## Deployment
 
-One AWS Lightsail instance in Sydney (2 GB, 2 vCPU, US$12/month), with Docker Compose running Caddy plus the app, and a publicly trusted Let's Encrypt certificate for the static IP (no domain needed). The image is built and verified locally, then shipped as a checksummed archive. Provisioning, operations, costs, rollback and teardown: [deploy/lightsail/RUNBOOK.md](deploy/lightsail/RUNBOOK.md).
+One AWS Lightsail instance in Sydney (2 GB, 2 vCPU, US$12/month), with Docker Compose running Caddy plus the app, and a publicly trusted Let's Encrypt certificate for the static IP (no domain needed). TraceLens is served at `/tracelens/`, because the server also hosts another app; `/` redirects there temporarily. The app itself is path-independent: Caddy strips the prefix, and local runs stay at `/`. The image is built and verified locally, then shipped as a checksummed archive. Provisioning, operations, costs, rollback and teardown: [deploy/lightsail/RUNBOOK.md](deploy/lightsail/RUNBOOK.md).
 
 ## Contributing
 

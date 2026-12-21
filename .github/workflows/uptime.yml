@@ -29,7 +29,7 @@ jobs:
     steps:
       - name: Readiness over HTTPS with normal certificate validation
         run: |
-          body=$(curl -fsS --max-time 30 --retry 2 --retry-delay 10 "https://$SITE/api/ready")
+          body=$(curl -fsS --max-time 30 --retry 2 --retry-delay 10 "https://$SITE/tracelens/api/ready")
           echo "$body"
           echo "$body" | grep -q '"ready":true'
       - name: Certificate issuer, IP SAN and hours left

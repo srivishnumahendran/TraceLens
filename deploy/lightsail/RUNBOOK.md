@@ -1,6 +1,6 @@
 # TraceLens on Amazon Lightsail: runbook
 
-**Status (2026-12-10): release `97334810d4ec` deployed at <https://16.178.65.23/>** (image `sha256:a3a6f68d…4ac8`, deployed 2026-12-10 03:34 UTC, public smoke checks passed). Rollback image `tracelens:28a5744b7923` (`sha256:4eb2b214…5fde`, first verified 2026-12-07) is still loaded on the instance. Closeout summary: [docs/COMPLETION_RECORD.md](../../docs/COMPLETION_RECORD.md). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
+**Status (2026-12-21): release `97334810d4ec` is served at <https://16.178.65.23/tracelens/>** (image `sha256:a3a6f68d…4ac8`, deployed 2026-12-10 03:34 UTC; moved from `/` to `/tracelens/` on 2026-12-21 03:46 UTC with the same image). Rollback image `tracelens:28a5744b7923` (`sha256:4eb2b214…5fde`, first verified 2026-12-07) is still loaded on the instance. Closeout summary: [docs/COMPLETION_RECORD.md](../../docs/COMPLETION_RECORD.md). Resource IDs, provenance and costs are also in [docs/BUILD_STATUS.md](../../docs/BUILD_STATUS.md); test results in [docs/EVIDENCE.md](../../docs/EVIDENCE.md).
 
 ## Architecture
 
@@ -21,7 +21,23 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 | Static IP | `tracelens-ip` = `16.178.65.23` |
 | SSH key | `tracelens-admin` (RSA-4096, generated locally at `~/.ssh/tracelens-lightsail`; only the public key is uploaded; fingerprint `fa:11:c3:b7:09:05:20:d4:af:90:39:5f:0b:9a:07:c3`) |
 | Firewall | TCP 80 and 443 open to everyone (IPv4 and IPv6); TCP 22 only from the admin's current IP/32 (updated 2026-12-08 from `<previous-admin-ip>/32` to `<admin-ip>/32` after the home IP changed) plus Lightsail browser SSH (`lightsail-connect`); nothing else |
-| Public URL | `https://16.178.65.23/` |
+| Public URL | `https://16.178.65.23/tracelens/` |
+
+## Public paths
+
+| Path | Served by | Notes |
+|---|---|---|
+| `/tracelens/` | TraceLens | Caddy strips `/tracelens`; `UVICORN_ROOT_PATH` in `compose.yaml` keeps generated redirects and OpenAPI URLs correct. `/tracelens` → 308 |
+| `/careeros/` | CareerOS | Prefix kept (its image is built with `BASE_PATH=/careeros`). `/careeros` → 308 |
+| `/` | Caddy | **Temporary** 302 to `/tracelens/`, until a portfolio site is hosted there |
+| `/api/*` | TraceLens | **Temporary**: the URLs used before 2026-12-21. See "Remove the temporary root API" |
+| anything else | Caddy | 404. `/guardianswarm/` is reserved for a future app |
+
+- **Add an app:** put it on the `tracelens_default` network without publishing a port, and add `redir /<app> /<app>/ 308` plus a `handle` (prefix kept) or `handle_path` (prefix stripped) block with its own headers.
+- **Host a site at `/`:** in the `Caddyfile`, replace `redir / /tracelens/ 302` and the final 404 `handle` block with that site's `handle` block. TraceLens does not need to move again. Also change the `expect 302 /` check in `apply-config.sh` and the root and 404 checks in `tests/e2e/verify_routing.py`.
+- **Remove the temporary root API:** do this only after the updated `uptime.yml` is on `main` and has passed. Confirm nothing else uses it (`docker compose logs caddy --since 48h | grep '"uri":"/api/'`; scanners do not count). Then delete the `handle /api/*` block, use `/tracelens/api/ready` in `apply-config.sh`'s checks, and drop `/api/ready` from `verify_routing.py`. After that, a rollback to a layout from before 2026-12-21 needs those checks changed back.
+
+Test any change with `bash scripts/verify_routing.sh <image-tag>`, then apply it as in "Change the configuration".
 
 ## HTTPS on a bare IP address (no domain)
 
@@ -47,7 +63,7 @@ The frontend and backend are in one image. The instance never builds: `ship-imag
 **Renewal check** (first done 2026-12-16; now needed only after an alert). From the project root on the Mac:
 
 ```bash
-curl -vsS -o /dev/null https://16.178.65.23/api/ready 2>&1 | grep -E 'expire date|subjectAltName|issuer|HTTP/'
+curl -vsS -o /dev/null https://16.178.65.23/tracelens/api/ready 2>&1 | grep -E 'expire date|subjectAltName|issuer|HTTP/'
 ssh -i ~/.ssh/tracelens-lightsail ubuntu@16.178.65.23 'journalctl -t tracelens-healthwatch -n 1 -o cat; cd /opt/tracelens && docker compose logs caddy --since 120h --no-log-prefix | grep -v http.log.access | grep -iE "renew|obtain|error|fail" | tail -8'
 ```
 
@@ -157,6 +173,25 @@ bash deploy/lightsail/ship-image.sh $IP       # verifies the same image ID remot
 ssh -i ~/.ssh/tracelens-lightsail ubuntu@$IP 'cd /opt/tracelens && docker compose ps && docker compose logs caddy | grep -i certif'
 ```
 
+### Change the configuration (same image)
+
+```bash
+bash scripts/verify_routing.sh <deployed-tag>     # rehearse locally
+bash deploy/lightsail/apply-config.sh $IP
+```
+
+`apply-config.sh` copies `Caddyfile`, `compose.yaml` and `healthwatch.sh`. On the instance it validates them, saves the current ones to `/opt/tracelens/backups/<UTC time>/`, waits for a gap between watchdog runs, applies them, and checks TraceLens, CareerOS and the root over HTTPS. If a check fails it restores the backup. Caddy runs with `admin off`, so it is restarted rather than reloaded (every site, about 1 s). The app restarts only if its Compose settings changed (about 25 s).
+
+`ship-image.sh` also copies these files but does **not** restart Caddy, so a changed `Caddyfile` needs `apply-config.sh`.
+
+Roll back the configuration on the instance (the backup path is printed by the apply step and kept in `releases.log`):
+
+```bash
+/opt/tracelens/apply-config.sh --rollback /opt/tracelens/backups/<UTC time>
+```
+
+`backups/20261221T034312Z` is the layout with TraceLens at `/` and CareerOS at `/careeros/`.
+
 ## 3. Verify (from the Mac, TLS validation always on)
 
 ```bash
@@ -166,6 +201,7 @@ bash tests/e2e/verify_public.sh $IP
 This checks:
 - certificate trust in macOS curl, Python (certifi) and Chrome;
 - the HTTP→HTTPS redirect, and that port 8502 is closed;
+- every public route, including CareerOS and the root redirect;
 - all API checks and baseline predictions;
 - the browser journey;
 - the in-flight cap and rate limit;
@@ -185,13 +221,11 @@ for m in CPUUtilization BurstCapacityPercentage BurstCapacityTime; do
 
 Since 2026-12-16 this instance also serves **CareerOS** at `https://<ip>/careeros/`. It is a separate project with its own image, settings and secrets, in `/opt/careeros`, and is documented in the CareerOS repository (`docs/DEPLOYMENT.md`).
 
-- **Shared change:** the only change on the TraceLens side is in `Caddyfile`:
-  - a `/careeros` route to `careeros:3000`;
-  - a path matcher (`@tracelens_paths`) so TraceLens's security headers do not apply under `/careeros`, which has its own.
-  - TraceLens's URLs, headers, app container, image and models are unchanged.
+- **Shared part:** the `/careeros` block in `Caddyfile`, with its own security headers. TraceLens's headers apply only to TraceLens's routes.
 - **Network:** CareerOS joins the `tracelens_default` network and publishes no port. Before `docker compose down` here, run `cd /opt/careeros && docker compose stop`, because the network has CareerOS attached. `docker compose up -d` and `ship-image.sh` are unaffected.
 - **Memory:** CareerOS is capped at 320 MiB, with `oom_score_adj: 500` so the kernel stops it before TraceLens.
-- **Detach CareerOS:** restore `/opt/tracelens/Caddyfile.before-careeros` in place and restart Caddy. The CareerOS repository's `deploy/shared-tracelens/rollback-route.sh` does this and checks TraceLens.
+- **Detach CareerOS:** delete the block between `---- CareerOS` and `---- end CareerOS ----` in `Caddyfile`, run `apply-config.sh`, then `cd /opt/careeros && docker compose stop`. Re-attach with `apply-config.sh --rollback <backup>`.
+- **Do not use CareerOS's `rollback-route.sh` or `apply-route.sh`.** They were written for the layout before 2026-12-21, with TraceLens at `/`. The files they restore are now in `/opt/tracelens/backups/pre-subpath-layouts/`, so both scripts stop without changing anything. CareerOS's own `rollback-app.sh` (its image only) still works.
 
 ## Operations
 
@@ -214,14 +248,14 @@ Since 2026-12-16 this instance also serves **CareerOS** at `https://<ip>/careero
 | CERT | Hours left on the served certificate; under 48 h also probes the Let's Encrypt API | Logs whether the CA is reachable from the host. Never restarts anything |
 | Host | disk ≥ 85 %, available memory, load | Logged |
 
-`MAINTENANCE` in the log means the `.maintenance` flag was present; `TRANSIENT` means a failure cleared within the 60 s re-check. Scenario tests: `tests/deploy/test_healthwatch.sh` (18 scenarios, stubbed Docker/curl/openssl).
+`MAINTENANCE` in the log means the `.maintenance` flag was present; `TRANSIENT` means a failure cleared within the 60 s re-check. Scenario tests: `tests/deploy/test_healthwatch.sh` (19 checks, stubbed Docker/curl/openssl).
 
 ### Alerting (what reaches a person)
 
 | Layer | Mechanism | Covers | Cost | Status |
 |---|---|---|---|---|
 | On-host heartbeat | `healthwatch.sh` pings `TRACELENS_HEARTBEAT_URL` (Healthchecks.io free "Hobbyist" plan, 20 checks) on every OK run, or `<url>/fail` with the summary line otherwise. Healthchecks.io emails when it gets `/fail` **or when pings stop** (host down, cron broken, network cut) | app health, local HTTPS with full verification, certificate under 48 h, restart escalation, disk; silence = host/cron down | free | ✅ **Active since 2026-12-09.** Owner-confirmed: a deliberate `/fail` signal (01:27:02 UTC) produced a "down" email received at 12:27 AEDT and a down state on the dashboard; scheduled success pings resumed at 01:30:03 UTC |
-| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**. Scheduled: 9 successful runs 2026-12-10 → 2026-12-16, but only every 6–16 h, not hourly. **Not dependable hourly monitoring**; the heartbeat is the primary alert path |
+| External probe | `.github/workflows/uptime.yml`: hourly from GitHub's runners, `/tracelens/api/ready` over HTTPS with normal validation, plus issuer/IP SAN and fail under 48 h left. A failed run emails the person who last changed its cron line, if Actions notifications are on | public reachability and public trust from outside AWS | free (public repository) | On `main` since 2026-12-10. Manual runs: normal ✅, simulated failure ❌ (as intended), normal ✅. Failure email **received (owner-confirmed)**. Scheduled: 9 successful runs 2026-12-10 → 2026-12-16, but only every 6–16 h, not hourly. **Not dependable hourly monitoring**; the heartbeat is the primary alert path |
 | Journal | `journalctl -t tracelens-healthwatch` | everything above | free | ✅ active, but notifies nobody |
 
 Free tiers checked 2026-12-08: UptimeRobot's free plan does not check certificates or alert on expiry; Better Stack's docs say certificate-expiration alerts need a paid plan. Neither is used.

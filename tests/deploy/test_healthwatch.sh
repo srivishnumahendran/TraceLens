@@ -30,6 +30,7 @@ if [[ "$*" == *"-K -"* ]]; then   # heartbeat: URL arrives on stdin, never in ar
   for a in "$@"; do [ "$prev" = --data-raw ] && data=$a; prev=$a; done
   echo "$url $data" >> "$CALLS.hb"; exit 0
 fi
+echo "${*: -1}" > "$CALLS.url"
 printf '%s' "${FAKE_HTTP_CODE:-200}"; exit "${FAKE_CURL_RC:-0}"
 EOF
 cat > "$WORK/bin/openssl" <<'EOF'
@@ -51,6 +52,8 @@ reset_state() { rm -f "$TRACELENS_HEALTHWATCH_STATE"; }
 
 reset_state; rc=$(run FAKE_CERT_HOURS=100)
 expect "healthy: exit 0, no restarts, OK summary" '[ "$rc" = 0 ] && [ ! -s "$CALLS" ] && grep -Eq "^OK app=running/healthy edge=ok cert_hours_left=(99|100) " "$LOG"'
+
+expect "public readiness is probed under /tracelens/" 'grep -qx "https://203.0.113.10/tracelens/api/ready" "$CALLS.url"'
 
 reset_state; rc=$(run FAKE_TRACELENS_STATE=running/unhealthy FAKE_HTTP_CODE=503)
 expect "app unhealthy: restarts the app only" '[ "$rc" = 1 ] && [ "$(cat "$CALLS")" = "restart tracelens" ] && grep -q "RECOVER restarting tracelens" "$LOG"'

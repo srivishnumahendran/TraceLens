@@ -5,6 +5,7 @@
 | Script | Purpose |
 |---|---|
 | `verify_docker.sh` | Builds the image from committed sources, then: cold and warm start, API and regression checks, import hygiene inside the container, browser journey, request-behaviour tests, restart. On success it writes the release archive and its checksum to `outputs/api/release/`. |
+| `verify_routing.sh` | Runs the production Compose file and Caddyfile locally over HTTP and checks every public route (TraceLens, CareerOS or a stub, the root redirect, 404s), then the API checks under `/tracelens/`. Also runs in CI. |
 | `verify_setup.py` | Checks the local Python environment. |
 
 Deployment scripts are in [`deploy/lightsail/`](../deploy/lightsail/RUNBOOK.md).
